@@ -81,6 +81,7 @@
 
 
 
+
 // Retorna el monto que corresponde a un mes dado, usando el historial de actualizaciones
 // Unifica el monto calculado por el índice con el monto redondeado que cargó el usuario.
 function _tz(n){ n=Math.round(Number(n)||0); if(!n) return -1; let c=0; while(n%10===0){ n/=10; c++; } return c; }
@@ -971,7 +972,8 @@ function FormPago({
   onCancel
 }) {
   const [mes, setMes] = useState(nowYM());
-  const [monto, setMonto] = useState(String(prop.montoActual || ""));
+  const [monto, setMonto] = useState(String(montoRealParaMes(prop, nowYM()) || prop.montoActual || ""));
+  const [montoTocado, setMontoTocado] = useState(false);
   const [fecha, setFecha] = useState(todayStr());
   const [arca, setArca] = useState(false);
   const [refArca, setRefArca] = useState("");
@@ -1013,7 +1015,7 @@ function FormPago({
     className: inp,
     type: "month",
     value: mes,
-    onChange: e => setMes(e.target.value)
+    onChange: e => { const v = e.target.value; setMes(v); if (!montoTocado && v) setMonto(String(montoRealParaMes(prop, v) || prop.montoActual || "")); }
   }), yaExiste && /*#__PURE__*/React.createElement("div", {
     className: "text-xs text-amber-400 mt-1"
   }, "⚠️ Ya hay un pago")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
@@ -1029,7 +1031,7 @@ function FormPago({
     className: inp,
     type: "number",
     value: monto,
-    onChange: e => setMonto(e.target.value)
+    onChange: e => { setMonto(e.target.value); setMontoTocado(true); }
   })), /*#__PURE__*/React.createElement("div", {
     className: "border border-[#1e2a45] rounded-xl overflow-hidden"
   }, /*#__PURE__*/React.createElement("div", {
@@ -1198,7 +1200,14 @@ En USD: ${prop.montoUSD} · Cotización BNA vendedor: $${prop.cotizacionUSD} · 
       onChange: e => setMesSelec(e.target.value),
       className: "w-full bg-[#060a15]/80 border border-[#1e2a45] rounded-xl px-3 py-2 text-[#e2eaf6] text-sm focus:outline-none focus:border-indigo-500"
     }),
-    ultimoPago && React.createElement("div", {className: "text-xs text-emerald-400 mt-1"}, "✓ Pago registrado para este mes")
+    ultimoPago && React.createElement("div", {className: "text-xs text-emerald-400 mt-1"}, "✓ Pago registrado para este mes"),
+    !ultimoPago && pagos.filter(p => !p.facturaARCA && p.mes !== mesSelec).slice(0, 3).map(p =>
+      React.createElement("button", {
+        key: p.id,
+        onClick: () => setMesSelec(p.mes),
+        className: "mt-2 block w-full text-left text-xs px-3 py-2 rounded-lg bg-amber-950/40 border border-amber-600/40 text-amber-300 cursor-pointer"
+      }, "Hay un cobro sin recibo ARCA de " + ymLabel(p.mes) + " (" + fARS(p.montoPagado) + "): tocá para usar ese mes")
+    )
   );
 
   if (tiene2 && !inquilinoSel) return /*#__PURE__*/React.createElement(Modal, {
@@ -1282,7 +1291,7 @@ En USD: ${prop.montoUSD} · Cotización BNA vendedor: $${prop.cotizacionUSD} · 
   }, "Por defecto: hoy")), /*#__PURE__*/React.createElement(CampoConBoton, {
     label: "Importe",
     valor: fARS(importe),
-    advertencia: actuPendiente ? "Revisar: posible actualización pendiente" : ""
+    advertencia: !ultimoPago ? "No hay cobro registrado en " + mesLabel + ": el importe es estimado según las actualizaciones. Si ya cobraste, revisá el mes del recibo." : (actuPendiente ? "Revisar: posible actualización pendiente" : "")
   })), prop.montoUSD && prop.cotizacionUSD && /*#__PURE__*/React.createElement("div", {
     className: "bg-[#060a15]/70 rounded-xl p-3 border border-[#1e2a45]"
   }, /*#__PURE__*/React.createElement("div", {
@@ -2611,6 +2620,7 @@ function App() {
   }));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/*#__PURE__*/React.createElement(App, null));
+
 
 
 
